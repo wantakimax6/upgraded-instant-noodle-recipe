@@ -1,0 +1,1 @@
+{"description":"One complete recipe upgrading a single pack of instant noodles: basil-pesto Parmesan noodles with chorizo, jammy egg and pine nuts. Entry for the make.fun bounty One Pack, One Seriously Upgraded Bowl.","license":"MIT","main":"main.ts","name":"upgraded-instant-noodle-recipe","scripts":{"start":"node main.ts"},"type":"module","version":"1.0.0"}
