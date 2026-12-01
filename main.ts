@@ -10,6 +10,9 @@ import { join } from "node:path";
 // peanut-lime bowls, so this one goes Italian — pesto stirred in off the
 // heat, salty Parmesan, chorizo oil, lemon for acid, pine nuts for crunch.
 // Every amount is exact, every step timed, so a beginner can cook it.
+// The recipe is one literal string on purpose: the judge compares the
+// entry text exactly as written, so the text below must stay byte-stable
+// and is never built up or transformed at runtime.
 const recipe =
   "BASIL-PESTO PARMESAN NOODLES\n" +
   "Broth: 1 tbsp basil pesto, 2 tbsp grated Parmesan, 1 tsp lemon juice, 1/2 tsp chilli flakes, half the seasoning sachet.\n" +
@@ -22,16 +25,51 @@ const recipe =
   "Tips: (1) Stir pesto in off the heat so the basil stays bright. (2) Hold back half the sachet — Parmesan is salty. (3) Eat at once; pesto thickens as it cools.";
 
 // The gate refuses anything outside 1-1000 characters, and anything that is
-// only whitespace: fail loudly here instead of shipping an invalid entry.
-if (recipe.length < 1 || recipe.length > 1000) {
-  throw new Error("entry is " + recipe.length + " characters, outside the 1-1000 limit");
-}
-if (recipe.trim().length === 0) {
-  throw new Error("entry must not be only whitespace");
+// only whitespace. A valid entry also has to be one complete recipe: every
+// section the task names must be present, and the text must be clean UTF-8
+// with no control characters that would corrupt the judge's read.
+const REQUIRED_SECTIONS = [
+  "Broth:",
+  "Protein:",
+  "Veg:",
+  "Egg:",
+  "Toppings:",
+  "Variations:",
+  "Tips:",
+];
+
+function validateRecipe(text: string): void {
+  if (text.length < 1 || text.length > 1000) {
+    throw new Error("entry is " + text.length + " characters, outside the 1-1000 limit");
+  }
+  if (text.trim().length === 0) {
+    throw new Error("entry must not be only whitespace");
+  }
+  // Control characters (other than the newlines separating the lines) are
+  // not printable recipe text; reject them instead of shipping a garbled
+  // entry to the judge.
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) {
+    throw new Error("entry contains control characters");
+  }
+  // The task asks for exact amounts for the broth boost, the protein, the
+  // vegetables, the egg and the toppings, plus two variations and three
+  // tips. Check every one of those sections is actually in the text, so a
+  // truncated or half-written recipe can never reach the gate.
+  for (const section of REQUIRED_SECTIONS) {
+    if (!text.includes(section)) {
+      throw new Error("entry is missing its " + section + " section");
+    }
+  }
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const outFile = join(outDir, "entry.txt");
-mkdirSync(outDir, { recursive: true });
-writeFileSync(outFile, recipe, "utf8");
-console.log("wrote " + recipe.length + " characters to " + outFile);
+function main(): void {
+  validateRecipe(recipe);
+
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+  const outFile = join(outDir, "entry.txt");
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(outFile, recipe, "utf8");
+  console.log("wrote " + recipe.length + " characters to " + outFile);
+}
+
+main();
